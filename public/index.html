@@ -1,0 +1,65 @@
+`<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EchoLink</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="app-container">
+        <header>
+            <h1>EchoLink <span>AI</span></h1>
+            <p>Real-time Voice Translator</p>
+        </header>
+
+        <div id="setup-panel" class="card">
+            
+            <div class="form-group">
+                <label>Room Name / ID</label>
+                <div class="input-row">
+                    <input type="text" id="room-input" placeholder="Enter ID or Create New">
+                    <button id="gen-room-btn" class="icon-btn" title="Generate Random Room">🎲</button>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label>My Language</label>
+                <select id="lang-select">
+                    <option value="en-US">English (US)</option>
+                    <option value="hi-IN">Hindi (India)</option>
+                    <option value="es-ES">Spanish</option>
+                    <option value="fr-FR">French</option>
+                    <option value="ja-JP">Japanese</option>
+                    <option value="de-DE">German</option>
+                    <option value="zh-CN">Chinese</option>
+                </select>
+            </div>
+            
+            <button id="join-btn" class="primary-btn">Join Chat</button>
+        </div>
+
+        <div id="chat-panel" class="card hidden">
+            <div class="status-bar">
+                <div class="status-info">
+                    <div class="dot"></div>
+                    <span id="status-text">Connected</span>
+                </div>
+                <button id="share-btn" class="small-btn">🔗 Copy Link</button>
+            </div>
+
+            <div id="logs" class="logs-container">
+                <div class="message system">Tap "Start Speaking" to begin.</div>
+            </div>
+
+            <button id="mic-btn" class="mic-btn stopped">
+                Start Speaking
+            </button>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
