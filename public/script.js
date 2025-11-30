@@ -4,8 +4,8 @@ const socket = io();
 const setupPanel = document.getElementById('setup-panel');
 const chatPanel = document.getElementById('chat-panel');
 const joinBtn = document.getElementById('join-btn');
-const genRoomBtn = document.getElementById('gen-room-btn'); // New Button
-const shareBtn = document.getElementById('share-btn');      // New Button
+const genRoomBtn = document.getElementById('gen-room-btn');
+const shareBtn = document.getElementById('share-btn');
 const micBtn = document.getElementById('mic-btn');
 const logs = document.getElementById('logs');
 const roomInput = document.getElementById('room-input');
@@ -13,63 +13,55 @@ const langSelect = document.getElementById('lang-select');
 
 let recognition;
 let isListening = false;
+let availableVoices = [];
 
-// --- FEATURE 1: Check URL for Room ID on Load ---
+// --- 1. LOAD VOICES (Critical Fix for "No Sound") ---
+function loadVoices() {
+    availableVoices = window.speechSynthesis.getVoices();
+    console.log("Voices loaded:", availableVoices.length);
+}
+// Voices load asynchronously, so we wait for them
+window.speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices(); // Try loading immediately too
+
+// --- 2. CHECK URL ---
 window.onload = () => {
-    // Look for ?room=XYZ in the browser URL
     const params = new URLSearchParams(window.location.search);
     const roomFromUrl = params.get('room');
-
     if (roomFromUrl) {
         roomInput.value = roomFromUrl;
-        // Visual cue that it was auto-filled
         roomInput.style.border = "2px solid #22c55e"; 
     }
 }
 
-// --- FEATURE 2: Generate Random Room ID ---
+// --- 3. UI BUTTONS ---
 genRoomBtn.addEventListener('click', () => {
-    // Create a random 6-character code (e.g., "A7X29B")
-    const randomId = Math.random().toString(36).substring(2, 8).toUpperCase();
-    roomInput.value = randomId;
+    roomInput.value = Math.random().toString(36).substring(2, 8).toUpperCase();
 });
 
-// --- FEATURE 3: Copy Invite Link ---
 shareBtn.addEventListener('click', () => {
-    const currentRoom = roomInput.value;
-    
-    // Construct the link: https://your-site.com/?room=ROOMID
-    const shareUrl = `${window.location.origin}/?room=${currentRoom}`;
-    
-    navigator.clipboard.writeText(shareUrl).then(() => {
-        alert("Link Copied! Send it to your friend: \n" + shareUrl);
-    }).catch(err => {
-        console.error('Failed to copy: ', err);
-    });
+    const shareUrl = `${window.location.origin}/?room=${roomInput.value}`;
+    navigator.clipboard.writeText(shareUrl).then(() => alert("Link Copied!"));
 });
 
-// Join Room Logic
 joinBtn.addEventListener('click', () => {
     if(!roomInput.value) return alert("Enter a room name!");
-    
     setupPanel.classList.add('hidden');
     chatPanel.classList.remove('hidden');
-
-    socket.emit('join_room', { 
-        room: roomInput.value, 
-        lang: langSelect.value 
-    });
-
+    
+    socket.emit('join_room', { room: roomInput.value, lang: langSelect.value });
+    
     setupRecognition(langSelect.value);
-    unlockAudio();
+    
+    // Unlock Audio Context
+    const utterance = new SpeechSynthesisUtterance("Welcome");
+    utterance.volume = 0.1;
+    window.speechSynthesis.speak(utterance);
 });
 
-// Setup Speech Recognition
+// --- 4. SPEECH RECOGNITION (INPUT FIX) ---
 function setupRecognition(lang) {
-    if (!('webkitSpeechRecognition' in window)) {
-        alert("Please use Google Chrome.");
-        return;
-    }
+    if (!('webkitSpeechRecognition' in window)) return alert("Use Chrome Browser");
 
     recognition = new webkitSpeechRecognition();
     recognition.lang = lang;
@@ -80,21 +72,22 @@ function setupRecognition(lang) {
         const lastResult = event.results[event.results.length - 1];
         if (lastResult.isFinal) {
             const text = lastResult[0].transcript.trim();
-            addLog(`You: ${text}`, 'me');
+            addLog(`You: ${text}`, 'me'); // Show what you said
             socket.emit('voice_message', text);
         }
     };
 
-    recognition.onerror = (err) => console.error("Mic Error:", err);
-    recognition.onend = () => { if (isListening) recognition.start(); };
+    // Auto-restart if it crashes (Fix for "Input stops working")
+    recognition.onend = () => { 
+        if (isListening) recognition.start(); 
+    };
 }
 
-// Mic Button Logic
 micBtn.addEventListener('click', () => {
     if (!isListening) {
         recognition.start();
         isListening = true;
-        micBtn.textContent = "Listening... (Tap to Stop)";
+        micBtn.textContent = "Listening... (Speak Clearly)";
         micBtn.classList.add('listening');
     } else {
         recognition.stop();
@@ -104,26 +97,59 @@ micBtn.addEventListener('click', () => {
     }
 });
 
-// Audio Output
+// --- 5. AUDIO OUTPUT & SPEAKER BUTTON ---
 socket.on('audio_output', (data) => {
     const { original, translated, lang } = data;
-    addLog(`${translated}`, 'them');
+    
+    // Add message with a Play Button
+    addLogWithSpeaker(translated, lang, 'them');
+    
+    // Try to auto-play
     speakText(translated, lang);
 });
 
-socket.on('system_message', (msg) => addLog(msg, 'system'));
+socket.on('system_message', (msg) => {
+    const div = document.createElement('div');
+    div.className = 'message system';
+    div.textContent = msg;
+    logs.appendChild(div);
+});
 
+// --- 6. BETTER TTS FUNCTION ---
 function speakText(text, lang) {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
+    
+    // Find a matching voice specifically for this language
+    const voice = availableVoices.find(v => v.lang.startsWith(lang.split('-')[0]));
+    if (voice) utterance.voice = voice;
+    
     utterance.lang = lang;
+    utterance.rate = 1; 
     window.speechSynthesis.speak(utterance);
 }
 
-function unlockAudio() {
-    const utterance = new SpeechSynthesisUtterance("Connected");
-    utterance.volume = 0.1;
-    window.speechSynthesis.speak(utterance);
+// --- 7. LOG WITH SPEAKER BUTTON ---
+function addLogWithSpeaker(text, lang, type) {
+    const div = document.createElement('div');
+    div.className = `message ${type}`;
+    
+    // Text container
+    const textSpan = document.createElement('span');
+    textSpan.textContent = text;
+    div.appendChild(textSpan);
+
+    // Speaker Button (Only for incoming messages)
+    if (type === 'them') {
+        const btn = document.createElement('button');
+        btn.innerHTML = "🔊";
+        btn.className = "play-btn";
+        btn.onclick = () => speakText(text, lang); // Manual Trigger
+        div.appendChild(btn);
+    }
+
+    logs.appendChild(div);
+    logs.scrollTop = logs.scrollHeight;
 }
 
 function addLog(text, type) {
