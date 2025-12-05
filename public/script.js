@@ -1,6 +1,4 @@
 const socket = io();
-
-// UI Elements
 const setupPanel = document.getElementById('setup-panel');
 const chatPanel = document.getElementById('chat-panel');
 const joinBtn = document.getElementById('join-btn');
@@ -14,29 +12,26 @@ const langSelect = document.getElementById('lang-select');
 let recognition;
 let isListening = false;
 let availableVoices = [];
-// FIX #1: Global variable to prevent browser from deleting audio while speaking
+
 let currentUtterance = null; 
 
-// --- FIX #2: AGGRESSIVE VOICE LOADING ---
+
 function loadVoices() {
     const voices = window.speechSynthesis.getVoices();
     if (voices.length > 0) {
         availableVoices = voices;
         console.log("✅ Voices loaded:", voices.length);
     } else {
-        // If empty, try again in 100ms
+        
         setTimeout(loadVoices, 100);
     }
 }
-// Try loading immediately, and on change
+
 loadVoices();
 window.speechSynthesis.onvoiceschanged = loadVoices;
 
-// --- FIX #3: CLEAR STUCK AUDIO ON LOAD ---
 window.onload = () => {
-    window.speechSynthesis.cancel(); // Stop any stuck audio from previous session
-    
-    // Check URL
+    window.speechSynthesis.cancel(); 
     const params = new URLSearchParams(window.location.search);
     const roomFromUrl = params.get('room');
     if (roomFromUrl) {
@@ -45,7 +40,7 @@ window.onload = () => {
     }
 }
 
-// UI LOGIC
+
 genRoomBtn.addEventListener('click', () => {
     roomInput.value = Math.random().toString(36).substring(2, 8).toUpperCase();
 });
@@ -63,11 +58,10 @@ joinBtn.addEventListener('click', () => {
     socket.emit('join_room', { room: roomInput.value, lang: langSelect.value });
     setupRecognition(langSelect.value);
     
-    // Unlock Audio Context
+    
     speakText("Connected", "en-US");
 });
 
-// SPEECH RECOGNITION
 function setupRecognition(lang) {
     if (!('webkitSpeechRecognition' in window)) return alert("Use Chrome Browser");
 
@@ -104,7 +98,7 @@ micBtn.addEventListener('click', () => {
     }
 });
 
-// AUDIO OUTPUT
+
 socket.on('audio_output', (data) => {
     const { original, translated, lang } = data;
     addLogWithSpeaker(translated, lang, 'them');
@@ -118,18 +112,17 @@ socket.on('system_message', (msg) => {
     logs.appendChild(div);
 });
 
-// --- FIX #4: ROBUST SPEAK FUNCTION ---
 function speakText(text, lang) {
-    // 1. Cancel previous
+    
     window.speechSynthesis.cancel();
 
-    // 2. Create Utterance
+    
     currentUtterance = new SpeechSynthesisUtterance(text);
     
-    // 3. Find Voice (With Fallback)
-    if (availableVoices.length === 0) loadVoices(); // Try loading again if empty
     
-    const targetLang = lang.split('-')[0]; // 'es' from 'es-ES'
+    if (availableVoices.length === 0) loadVoices(); 
+    
+    const targetLang = lang.split('-')[0]; 
     const voice = availableVoices.find(v => v.lang.startsWith(targetLang));
     
     if (voice) {
@@ -141,10 +134,10 @@ function speakText(text, lang) {
     currentUtterance.lang = lang;
     currentUtterance.rate = 1; 
 
-    // 4. Speak
+    //  Speak
     window.speechSynthesis.speak(currentUtterance);
     
-    // 5. Keep alive log
+    
     currentUtterance.onend = () => { console.log("Finished speaking"); };
 }
 
